@@ -1,287 +1,128 @@
 # FitPulse-Platform
 
-**A production-grade fitness training and gym subscription platform** — a full-stack application with an Express + TypeScript API, a Next.js frontend, Stripe-powered subscriptions, and background job processing.
-
-[![License: MIT](https://img.shields.io/badge/license-MIT-brightgreen)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-brightgreen)](https://www.typescriptlang.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-20%2B-brightgreen)](https://nodejs.org/)
-[![Next.js](https://img.shields.io/badge/Next.js-14-brightgreen)](https://nextjs.org/)
-[![Prisma](https://img.shields.io/badge/Prisma-7-brightgreen)](https://www.prisma.io/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-brightgreen)](https://www.postgresql.org/)
-[![Stripe](https://img.shields.io/badge/Stripe-Subscriptions-brightgreen)](https://stripe.com/)
-[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-brightgreen)](.github/workflows/ci.yml)
-
-FitPulse-Platform lets fitness coaches publish training programs, manage pricing plans, and run subscriptions — while clients browse plans, subscribe, and access their training content. Payments, billing, and failed-payment recovery (dunning) are handled end-to-end with Stripe.
-
----
-
-## Features
-
-- **Authentication & account management** — registration, login, JWT access/refresh tokens, email verification, and password reset.
-- **Coach & client roles** — coaches create and manage training programs, videos, and nutrition plans; clients subscribe and access gated content.
-- **Pricing plans** — CRUD for subscription plans with configurable pricing via `plans` module.
-- **Stripe subscriptions & billing** — checkout sessions, customer portal, subscription lifecycle, and invoice handling.
-- **Automatic dunning** — background jobs recover failed payments and manage subscription states.
-- **Stripe webhooks** — signed event handling for subscription and payment lifecycle events.
-- **Background job processing** — BullMQ + Redis queues (`jobs/`) for durable, retried work.
-- **Production-grade API design** — request correlation IDs, centralized error handling, pino structured logging, and Zod-validated environment configuration.
-- **Swagger/OpenAPI documentation** served via Swagger UI.
-- **Tests** — Vitest unit/integration suite for core modules (dunning, plans).
-- **CI pipeline** — typecheck, Prisma client generation, tests, and frontend linting on every push/PR (GitHub Actions).
+> A production-grade SaaS gym and personal-training engine: a modular monolith exposing a JWT-secured Express 5 + TypeScript API, a Next.js 14 client, a Stripe-backed subscription/billing core, and a BullMQ-over-Redis background job pipeline that owns failed-payment recovery (dunning).
 
 ## Tech Stack
 
-| Layer       | Technology                                                          |
-| ----------- | ------------------------------------------------------------------- |
-| Frontend    | Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS         |
-| Backend     | Node.js, Express 5, TypeScript                                      |
-| Database    | PostgreSQL 16 with Prisma ORM 7 (driver adapter)                    |
-| Auth        | JWT (access + refresh tokens), bcryptjs                             |
-| Payments    | Stripe (subscriptions, checkout, customer portal, webhooks)         |
-| Jobs        | BullMQ + ioredis (Redis)                                            |
-| Validation  | Zod (request + environment validation)                              |
-| Logging     | Pino structured logging                                             |
-| Docs        | Swagger UI / swagger-jsdoc                                          |
-| Testing     | Vitest                                                              |
-| Container   | Docker + docker-compose                                             |
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-20-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Express](https://img.shields.io/badge/Express-5-000000?style=flat-square&logo=express&logoColor=white)](https://expressjs.com/)
+[![Next.js](https://img.shields.io/badge/Next.js-14-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?style=flat-square&logo=prisma&logoColor=white)](https://www.prisma.io/)
+[![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=flat-square&logo=redis&logoColor=white)](https://redis.io/)
+[![BullMQ](https://img.shields.io/badge/BullMQ-5-C62828?style=flat-square)](https://docs.bullmq.io/)
+[![Stripe](https://img.shields.io/badge/Stripe-22-635BFF?style=flat-square&logo=stripe&logoColor=white)](https://stripe.com/)
+[![Zod](https://img.shields.io/badge/Zod-4-3E67B1?style=flat-square&logo=zod&logoColor=white)](https://zod.dev/)
+[![Vitest](https://img.shields.io/badge/Vitest-4-6E9F18?style=flat-square&logo=vitest&logoColor=white)](https://vitest.dev/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
+[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
+[![license](https://img.shields.io/badge/license-MIT%20License%20%C2%A9%202026%20Hamed%20Elaraby-3DA639?style=flat-square)](LICENSE)
 
-## Architecture
+## Architecture Overview
 
-FitPulse-Platform follows a modular monolith with a clear separation between a **Node.js/Express API backend** and a **Next.js frontend**.
+FitPulse-Platform is a modular monolith with two deployable units: a Node.js/Express API (all logic under `src/`) and a Next.js client under `frontend/`. Feature modules (`auth`, `plans`, `subscriptions`, `billing`, `dunning`, `programs`, `webhooks`) each encapsulate HTTP routes plus a service layer; cross-cutting concerns (Zod-validated config, pino logging, JWT guards, error handler, request-ID correlation) are isolated in `src/config`, `src/middleware`, and `src/shared`.
 
-### Backend (Express + TypeScript)
+- **Tenancy model** — single-organization, role-scoped isolation (`COACH`/`CLIENT` enums enforced at the JWT and Prisma layers), not tenant-siloed schemas.
+- **API layer** — REST under `/api/v1`, role-aware access control (`authenticate` + `requireRole`), internal service-to-service calls gated by an API key, Swagger UI generated from swagger-jsdoc annotations.
+- **Background job pipeline** — BullMQ queues (`billing`, `dunning`) over Redis 7 with workers spawned at boot; `invoice.payment_failed` webhooks enqueue dunning work with automatic BullMQ retry.
+- **Scheduling & recovery** — the dunning worker performs a bounded (3-attempt) retry ledger per invoice via Stripe `invoices.pay`, then transitions the subscription to `SUSPENDED` and voids the invoice at exhaustion.
+- **Payment reconciliation** — signed Stripe webhooks drive subscription and invoice state as the source of truth, using idempotent upserts keyed on `stripeSubId`/`stripeInvoiceId`.
 
-The API lives under `src/` and is organized into feature **modules**. Each module encapsulates its own HTTP routes (`routes.ts`) and business logic (`service.ts`), keeping concerns isolated and testable:
+## Core Capabilities & Key Technical Specifications
 
-- `auth` — authentication, JWT issuance, email verification.
-- `plans` — subscription plan management.
-- `subscriptions` — Stripe checkout, portal, and subscription state.
-- `billing` — invoices and billing operations.
-- `dunning` — recovery of failed payments (service-only; driven by background jobs).
-- `programs` — training programs, videos, and nutrition plans (coach + client-facing routes).
-- `webhooks` — signed Stripe webhook ingestion.
+- **Authentication** — registration, login, email verification and password-reset flows; bcryptjs password hashing; short-lived JWT access tokens plus refresh tokens signed with a distinct secret (`src/middleware/jwt.ts`).
+- **Authorization** — `requireRole("COACH" | "CLIENT")` middleware; `requireApiKey` for internal routes.
+- **Stripe subscriptions** — checkout session completion, customer portal, subscription lifecycle transitions (trialing/active/past-due/canceled), webhook auto-provisioning of customers via `ensureUser`.
+- **Dunning** — `MAX_ATTEMPTS = 3`, per-invoice `PaymentAttempt` ledger with unique `(invoiceId, attemptNumber)`, terminal `SUSPENDED` + `VOID` state.
+- **Content delivery** — coach-authored programs containing ordered `Video` entries and downloadable `NutritionPlan` PDFs; client access gated behind subscription state.
+- **Data model** — PostgreSQL 16 via Prisma 7 with the `@prisma/adapter-pg` driver adapter; CUID primary keys, domain enums (`SubscriptionStatus`, `InvoiceStatus`, `BillingInterval`, `PaymentAttemptStatus`), unique constraints on Stripe foreign IDs.
+- **Validation** — Zod 4 schema for environment configuration; the process exits at boot if required variables are missing (`src/config/env.ts`).
+- **Observability** — pino structured logging with per-request correlation IDs and a centralized `AppError`-aware error handler.
+- **Runtime correctness** — ESM (`"type": "module"`), typed `tsx` dev runner, strict `tsc` production build.
 
-Cross-cutting infrastructure lives in `src/middleware/` (auth guards, error handler, request ID, JWT helpers), `src/shared/` (Prisma client, pino logger, errors, shared types), and `src/config/` (Zod-validated environment). Durable, retried background work (e.g., dunning sweeps) is handled by BullMQ in `src/jobs/` (`queue.ts` + `workers.ts`).
+## Stack & Infrastructure Matrix
 
-### Frontend (Next.js)
+| Layer | Technology | Specification |
+| --- | --- | --- |
+| Language | TypeScript | `^6.0.3`, strict, ESM |
+| Backend runtime | Node.js | 20+ (CI pins Node 20, `ubuntu-latest`) |
+| Backend framework | Express | `^5.2.1`, `helmet` 8 + `cors` |
+| Frontend | Next.js 14 App Router | React 18, Tailwind CSS 3, TypeScript |
+| Database | PostgreSQL 16 | `@prisma/adapter-pg` driver adapter |
+| ORM / migrations | Prisma 7 | `^7.8.0`, `prisma.config.ts`, versioned migrations |
+| Queue broker | Redis 7 | `redis:7-alpine` (compose), ioredis `^5.11.1` |
+| Job processing | BullMQ 5 | `billing` + `dunning` queues, boot-time workers |
+| Payments | Stripe 22 | Checkout, Customer Portal, signed webhooks |
+| Auth | JWT | `jsonwebtoken` 9, access/refresh split, bcryptjs |
+| Validation | Zod | `^4.4.3`, env + request schemas |
+| Logging / docs | Pino 10 / Swagger | swagger-jsdoc + swagger-ui-express |
+| Testing | Vitest 4 | unit/integration suites (`src/tests/`) |
+| Containerization | Docker / docker-compose | backend `Dockerfile`, Postgres 16 + Redis 7 |
+| CI/CD | GitHub Actions | typecheck, Prisma generate, tests, frontend lint |
 
-The `frontend/` directory is a Next.js 14 application using the App Router, styled with Tailwind CSS. It renders the landing page, pricing, auth pages, and a role-aware dashboard, and communicates with the backend through a typed API client in `frontend/lib/api.ts`.
+## Getting Started / Setup & Deployment
 
-### Data flow
-
-```
-Next.js frontend ──HTTP──▶ Express API (src/)
-                              │
-                  ┌───────────┼─────────────┐
-                  ▼           ▼             ▼
-               Prisma     Stripe API     BullMQ + Redis
-              PostgreSQL  (billing,        (jobs)
-                            webhooks)
-```
-
-## Project Structure
-
-```
-FitPulse-Platform/
-├── src/                            # Express + TypeScript backend
-│   ├── app.ts                      # Application entry point
-│   ├── config/
-│   │   └── env.ts                  # Zod-validated environment config
-│   ├── middleware/
-│   │   ├── auth.ts                 # Auth guards (coach/client roles)
-│   │   ├── errorHandler.ts         # Centralized error handling
-│   │   ├── jwt.ts                  # JWT sign/verify helpers
-│   │   └── requestId.ts            # Per-request correlation IDs
-│   ├── modules/                    # Feature modules (routes + service)
-│   │   ├── auth/                   # Registration, login, JWT, email
-│   │   ├── billing/                # Invoices & billing
-│   │   ├── dunning/                # Failed-payment recovery (jobs)
-│   │   ├── plans/                  # Pricing plans
-│   │   ├── programs/               # Training programs, videos, nutrition
-│   │   ├── subscriptions/          # Stripe subscriptions & checkout
-│   │   └── webhooks/               # Stripe webhook handling
-│   ├── routes/
-│   │   └── index.ts                # Aggregates all API routes under /api/v1
-│   ├── shared/
-│   │   ├── errors.ts               # Error classes
-│   │   ├── logger.ts               # Pino logger
-│   │   ├── prisma.ts               # Prisma client singleton
-│   │   └── types.ts                # Shared type definitions
-│   ├── jobs/
-│   │   ├── queue.ts                # BullMQ queue definitions
-│   │   └── workers.ts              # Background job workers
-│   └── tests/
-│       ├── dunning.test.ts         # Dunning module tests
-│       └── plans.test.ts           # Plans module tests
-├── prisma/
-│   ├── migrations/                 # Versioned SQL migrations
-│   ├── schema.prisma               # Database schema
-│   └── seed.ts                     # Seed data
-├── frontend/                       # Next.js frontend
-│   ├── app/                        # App Router pages (landing, pricing, auth, dashboard)
-│   ├── components/                 # Shared UI components
-│   └── lib/
-│       └── api.ts                  # API client
-├── scripts/                        # Auxiliary scripts
-├── .github/
-│   └── workflows/
-│       └── ci.yml                  # CI pipeline
-├── docker-compose.yml              # Local PostgreSQL + Redis
-├── Dockerfile                      # Backend container
-├── prisma.config.ts
-├── vitest.config.ts
-├── tsconfig.json
-├── .env.example
-└── package.json
-```
-
-## Getting Started
-
-### Prerequisites
-
-- **Node.js** 20+ (CI runs on Node 20)
-- **PostgreSQL** 16+ (local install or via `docker-compose.yml`)
-- **Redis** (optional — required only for background job queues)
-- A **Stripe** account in test mode (for subscriptions, billing, and webhooks)
-
-### 1. Clone & install
+Prerequisites: Node.js 20+, Docker (for local Postgres/Redis), and a Stripe account in test mode.
 
 ```bash
-git clone https://github.com/your-org/FitPulse-Platform.git
-cd FitPulse-Platform
+# 1. Install dependencies
 npm install
-```
 
-### 2. Configure environment variables
-
-Copy the example environment file and fill in your values:
-
-```bash
+# 2. Configure environment (then fill secrets in .env)
 cp .env.example .env
-```
 
-Key variables — see the [Environment Variables](#environment-variables) table below for the full list:
+# 3. Provision local infrastructure (PostgreSQL 16 + Redis 7)
+docker-compose up -d
 
-```
-PORT=3001
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/fitness_platform
-JWT_SECRET=...
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...
-```
+# 4. Generate the Prisma client and apply migrations
+npm run db:generate
+npm run db:migrate
 
-> **Tip:** Use `docker-compose up -d` to spin up a local PostgreSQL and Redis instance matching the default `.env` values.
-
-### 3. Prepare the database
-
-```bash
-npx prisma migrate dev
-```
-
-### 4. Run the backend
-
-```bash
+# 5. Start the API in watch mode (http://localhost:3001, health: /health)
 npm run dev
-```
 
-The API starts at `http://localhost:3001` (health check: `http://localhost:3001/health`).
-
-### 5. Run the frontend
-
-```bash
+# 6. Start the frontend dev server (http://localhost:3000)
 cd frontend
 npm install
 npm run dev
+cd ..
 ```
 
-The app is served at `http://localhost:3000`.
+Production build and tests (from repository root):
 
-### 6. Wire up Stripe webhooks (test mode)
+```bash
+npm run build          # tsc -> dist/
+npm run start          # node dist/app.js
+npm test               # vitest run
+npm run test:watch     # vitest (watch mode)
+```
+
+Frontend (in `frontend/`): `npm run build`, `npm run start`, `npm run lint`.
+
+Stripe webhook wiring (test mode) — replay signed events into the local API:
 
 ```bash
 stripe listen --forward-to localhost:3001/api/v1/webhooks/stripe
 ```
 
-Copy the printed `whsec_...` signing secret into `STRIPE_WEBHOOK_SECRET` in `.env`.
+Copy the printed `whsec_...` secret into `STRIPE_WEBHOOK_SECRET` in `.env`. The webhook route consumes the raw body and verifies the signature via `stripe.webhooks.constructEvent`.
 
-## Scripts
+Key environment variables (full contract in `.env.example`): `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `FRONTEND_URL`, `INTERNAL_API_KEY`, and SMTP settings for transactional email.
 
-All scripts run from the repository root unless noted otherwise.
+## Security & Governance
 
-| Script            | Command                    | Description                                        |
-| ----------------- | -------------------------- | -------------------------------------------------- |
-| `dev`             | `tsx watch src/app.ts`     | Start the backend in watch mode                    |
-| `build`           | `tsc`                      | Compile TypeScript to `dist/`                      |
-| `start`           | `node dist/app.js`         | Run the compiled backend in production             |
-| `test`            | `vitest run`               | Run the test suite once                            |
-| `test:watch`      | `vitest`                   | Run tests in watch mode                            |
-| `db:generate`     | `prisma generate`          | Generate the Prisma client                         |
-| `db:push`         | `prisma db push`           | Push the Prisma schema to the database             |
-| `db:migrate`      | `prisma migrate dev`       | Create and apply a development migration           |
-
-### Frontend scripts (in `frontend/`)
-
-| Script  | Command      | Description                             |
-| ------- | ------------ | --------------------------------------- |
-| `dev`   | `next dev`   | Start the Next.js dev server            |
-| `build` | `next build` | Production build of the frontend        |
-| `start` | `next start` | Run the production frontend build       |
-| `lint`  | `next lint`  | Lint the frontend codebase              |
-
-## Environment Variables
-
-Configuration is validated at startup with Zod in `src/config/env.ts`; the app exits if a required variable is missing.
-
-| Variable               | Description                                            | Required |
-| ---------------------- | ------------------------------------------------------ | -------- |
-| `PORT`                 | Port for the API server (default `3001`)               | No       |
-| `NODE_ENV`             | Runtime environment (`development`/`production`/`test`) | No       |
-| `DATABASE_URL`         | PostgreSQL connection string                           | **Yes**  |
-| `REDIS_URL`            | Redis connection URL for BullMQ job queues             | No       |
-| `INTERNAL_API_KEY`     | Internal/API key for service-to-service calls          | No       |
-| `JWT_SECRET`           | Secret used to sign access tokens                      | **Yes**  |
-| `JWT_REFRESH_SECRET`   | Secret used to sign refresh tokens                     | **Yes**  |
-| `STRIPE_SECRET_KEY`    | Stripe API key (use `sk_test_...` in development)      | **Yes**  |
-| `STRIPE_WEBHOOK_SECRET`| Stripe webhook signing secret (`whsec_...`)            | **Yes**  |
-| `STRIPE_PRICE_ID`      | Default Stripe price ID for the monthly subscription   | No       |
-| `FRONTEND_URL`         | Frontend origin for redirects/CORS (default `http://localhost:3000`) | No |
-| `SMTP_HOST`            | SMTP host for email sending                            | No       |
-| `SMTP_PORT`            | SMTP port                                              | No       |
-| `SMTP_USER`            | SMTP username                                          | No       |
-| `SMTP_PASS`            | SMTP password                                          | No       |
-| `EMAIL_FROM`           | Sender address for outgoing emails                     | No       |
-
-## API
-
-The API is served under `/api/v1` with Swagger documentation available through the running server. Modules expose:
-
-| Area          | Routes (prefix)                     |
-| ------------- | ----------------------------------- |
-| Auth          | `/api/v1/auth`                      |
-| Plans         | `/api/v1/plans`                     |
-| Subscriptions | `/api/v1/subscriptions`             |
-| Billing       | `/api/v1/invoices`                  |
-| Webhooks      | `/api/v1/webhooks/stripe`           |
-| Programs      | `/api/v1/programs`                  |
-| Client access | `/api/v1/client/programs`           |
-
-## Testing
-
-```bash
-npm test          # run the Vitest suite once
-npm run test:watch
-```
-
-CI (GitHub Actions) runs typechecking (`npm run build`), Prisma client generation, the Vitest suite, and frontend linting on every push/PR to `main` — see `.github/workflows/ci.yml`.
-
-## Contributing
-
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first and open an issue or pull request. See [CHANGELOG.md](CHANGELOG.md) for release notes.
-
-## Security
-
-Report security vulnerabilities privately — see [SECURITY.md](SECURITY.md) for the responsible-disclosure policy.
+- Webhook endpoints verify Stripe signatures against `STRIPE_WEBHOOK_SECRET`; the raw-body middleware preserves payload integrity for `constructEvent`.
+- Password hashes stored via bcryptjs; access and refresh tokens signed with independent secrets.
+- Role-based authorization (`requireRole`) and an `INTERNAL_API_KEY` guard for service-to-service routes; 401/403 typed errors on failure.
+- Helmet security headers and CORS configured on the Express application.
+- All environment secrets validated by Zod at startup; the process refuses to boot with invalid config; `.env` is git-ignored and never committed.
+- Idempotent payment reconciliation via unique Stripe foreign IDs and `upsert` semantics — replaying webhooks is safe.
+- Structured logging with correlation IDs supports audit and traceability; centralized error handler prevents stack leakage.
+- Responsible-disclosure policy documented in `SECURITY.md`; release history in `CHANGELOG.md`.
 
 ## License
 
-This project is released under the [MIT License](LICENSE).
+MIT License — Copyright © 2026 Hamed Elaraby.
