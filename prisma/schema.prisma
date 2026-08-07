@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  COACH
+  CLIENT
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  SUSPENDED
+}
+
+enum InvoiceStatus {
+  DUE
+  PAID
+  VOID
+}
+
+enum BillingInterval {
+  MONTH
+  YEAR
+}
+
+enum PaymentAttemptStatus {
+  SUCCESS
+  FAILED
+}
+
+model User {
+  id                String              @id @default(cuid())
+  name              String?
+  email             String              @unique
+  passwordHash      String?
+  role              Role                @default(CLIENT)
+  emailVerified     Boolean             @default(false)
+  stripeCustomerId  String?             @unique
+  emailVerification EmailVerification?
+  passwordResets    PasswordReset[]
+  createdAt         DateTime            @default(now())
+  subscriptions     Subscription[]
+  invoices          Invoice[]
+  programs          Program[]           @relation("CoachPrograms")
+}
+
+model EmailVerification {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  token     String   @unique
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model PasswordReset {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model Plan {
+  id            String           @id @default(cuid())
+  name          String
+  amount        Int
+  currency      String           @default("usd")
+  interval      BillingInterval
+  trialDays     Int              @default(0)
+  active        Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  planId             String
+  status             SubscriptionStatus @default(ACTIVE)
+  stripeSubId        String?            @unique
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  trialEnd           DateTime?
+  canceledAt         DateTime?
+  createdAt          DateTime           @default(now())
+  user               User               @relation(fields: [userId], references: [id])
+  plan               Plan               @relation(fields: [planId], references: [id])
+  invoices           Invoice[]
+}
+
+model Invoice {
+  id               String         @id @default(cuid())
+  subscriptionId   String
+  userId           String
+  stripeInvoiceId  String?        @unique
+  amount           Int
+  currency         String         @default("usd")
+  status           InvoiceStatus  @default(DUE)
+  dueDate          DateTime
+  paidAt           DateTime?
+  pdfUrl           String?
+  createdAt        DateTime       @default(now())
+  subscription     Subscription   @relation(fields: [subscriptionId], references: [id])
+  user             User           @relation(fields: [userId], references: [id])
+  paymentAttempts  PaymentAttempt[]
+}
+
+model PaymentAttempt {
+  id            String               @id @default(cuid())
+  invoiceId     String
+  attemptNumber Int
+  status        PaymentAttemptStatus
+  failureReason String?
+  attemptedAt   DateTime             @default(now())
+  invoice       Invoice              @relation(fields: [invoiceId], references: [id])
+
+  @@unique([invoiceId, attemptNumber])
+}
+
+model Program {
+  id          String          @id @default(cuid())
+  title       String
+  description String?
+  coachId     String
+  createdAt   DateTime        @default(now())
+  coach       User            @relation("CoachPrograms", fields: [coachId], references: [id])
+  videos      Video[]
+  nutritionPlans NutritionPlan[]
+}
+
+model Video {
+  id          String  @id @default(cuid())
+  programId   String
+  title       String
+  videoUrl    String
+  thumbnailUrl String?
+  order       Int     @default(0)
+  program     Program @relation(fields: [programId], references: [id])
+}
+
+model NutritionPlan {
+  id        String  @id @default(cuid())
+  programId String
+  title     String
+  pdfUrl    String
+  program   Program @relation(fields: [programId], references: [id])
+}
