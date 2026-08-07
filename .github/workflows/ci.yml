@@ -10,7 +10,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
+      NODE_ENV: test
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/fitness_platform
+      JWT_SECRET: ci-only-jwt-secret
+      JWT_REFRESH_SECRET: ci-only-refresh-secret
+      STRIPE_SECRET_KEY: sk_test_ci_only
+      STRIPE_WEBHOOK_SECRET: whsec_ci_only
     steps:
       - uses: actions/checkout@v4
 
