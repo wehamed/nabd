@@ -11,7 +11,7 @@ async function main() {
   if (!existing) {
     await prisma.plan.create({
       data: {
-        name: "الاشتراك الشهري",
+        name: "Monthly subscription",
         amount: 2999,
         currency: "usd",
         interval: "MONTH",
