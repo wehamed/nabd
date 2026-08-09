@@ -2,6 +2,51 @@
 
 > A production-grade SaaS gym and personal-training engine: a modular monolith exposing a JWT-secured Express 5 + TypeScript API, a Next.js 14 client, a Stripe-backed subscription/billing core, and a BullMQ-over-Redis background job pipeline that owns failed-payment recovery (dunning).
 
+## At a Glance
+
+| | |
+| --- | --- |
+| Domain | Health & fitness subscription SaaS |
+| Architecture | Modular monolith — Express API + Next.js client, two deployable units |
+| Backend | Node.js 20 · Express 5 · TypeScript (strict, ESM) · Zod-validated config |
+| Frontend | Next.js 14 App Router · React 18 · Tailwind CSS 3 |
+| Database | PostgreSQL 16 via Prisma 7 (driver adapter) |
+| Payments | Stripe Checkout, Customer Portal, signed webhooks, dunning |
+| Jobs | BullMQ over Redis 7 — billing + dunning workers at boot |
+| Quality | Vitest suites, strict `tsc` build, CI typecheck / tests / lint |
+| Security | Split access/refresh JWTs, role guards, bcryptjs, helmet, pino logging |
+
+## What It Solves
+
+- Gyms and trainers need subscription billing without losing revenue to failed renewals; the dunning pipeline automatically retries failed payments (`invoices.pay`, bounded at 3 attempts) before suspending a subscription and voiding the invoice.
+- Coaches publish programs and gated content (video lessons, downloadable nutrition PDFs) that clients unlock based on live subscription state.
+- Operators need one source of truth for money; signed Stripe webhooks drive idempotent upserts so invoice and subscription state always reflect the payment provider.
+- Both the frontend and internal services are covered by role-aware authorization (COACH / CLIENT) enforced at the JWT and data layers.
+- Teams need runnable infrastructure; Docker Compose provisions PostgreSQL 16 + Redis 7 and boot-time workers make the job pipeline self-starting.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Client[Next.js 14 client] -->|JWT| API[Express 5 + TypeScript API]
+    API --> Auth[JWT guards + COACH/CLIENT role scope]
+    API --> DB[(PostgreSQL 16 via Prisma)]
+    API --> Jobs[BullMQ billing + dunning queues]
+    Jobs --> Redis[(Redis 7)]
+    API --> Stripe[Stripe Checkout / Customer Portal]
+    Stripe -->|signed webhooks| API
+    Jobs -->|invoices.pay dunning| Stripe
+    CI[GitHub Actions] -. typecheck / tests / lint .-> API
+```
+
+## Engineering Highlights
+
+- **Idempotent payment reconciliation** — signed Stripe webhooks upsert on `stripeSubId` / `stripeInvoiceId`, so delivery retries cannot double-count money.
+- **Bounded dunning ledger** — per-invoice attempts with a unique `(invoiceId, attemptNumber)` constraint, 3 attempts, then terminal `SUSPENDED` + `VOID`.
+- **Split-session auth** — short-lived JWT access tokens plus refresh tokens signed with a distinct secret.
+- **Strict runtime validation** — a Zod environment schema fails fast at boot when required configuration is missing.
+- **Observability** — pino structured logs with request-ID correlation and a centralized `AppError` handler.
+
 ## Tech Stack
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
