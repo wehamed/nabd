@@ -50,6 +50,7 @@ flowchart LR
 ## Tech Stack
 
 [![CI](https://github.com/wehamed/fitpulse-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/wehamed/fitpulse-platform/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/wehamed/fitpulse-platform?style=flat-square)](https://github.com/wehamed/fitpulse-platform/releases)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-20-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Express](https://img.shields.io/badge/Express-5-000000?style=flat-square&logo=express&logoColor=white)](https://expressjs.com/)
