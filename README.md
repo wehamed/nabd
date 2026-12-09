@@ -1,6 +1,6 @@
-# Nabd | ???
+# Nabd | نبض
 
-![ Nabd ? Bin Faraj](docs/brand/social-preview.png)
+![Nabd | Bin Faraj](docs/brand/social-preview.png)
 
 [Project overview on Bin Faraj](https://binfaraj.tashgil.com/en/#project-nabd) ? Former repository name: `fitpulse-platform`.
 
