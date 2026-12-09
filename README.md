@@ -1,6 +1,12 @@
-# FitPulse-Platform
+# Nabd | ???
 
-> A production-grade SaaS gym and personal-training engine: a modular monolith exposing a JWT-secured Express 5 + TypeScript API, a Next.js 14 client, a Stripe-backed subscription/billing core, and a BullMQ-over-Redis background job pipeline that owns failed-payment recovery (dunning).
+![ Nabd ? Bin Faraj](docs/brand/social-preview.png)
+
+[Project overview on Bin Faraj](https://binfaraj.tashgil.com/en/#project-nabd) ? Former repository name: `fitpulse-platform`.
+
+**Evidence note:** This README describes the source repository; it is not independent production acceptance or proof of live customer outcomes.
+
+> A SaaS gym and personal-training engine: a modular monolith exposing a JWT-secured Express 5 + TypeScript API, a Next.js 14 client, a Stripe-backed subscription/billing core, and a BullMQ-over-Redis background job pipeline that owns failed-payment recovery (dunning).
 
 ## At a Glance
 
@@ -49,8 +55,8 @@ flowchart LR
 
 ## Tech Stack
 
-[![CI](https://github.com/wehamed/fitpulse-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/wehamed/fitpulse-platform/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/wehamed/fitpulse-platform?style=flat-square)](https://github.com/wehamed/fitpulse-platform/releases)
+[![CI](https://github.com/wehamed/nabd/actions/workflows/ci.yml/badge.svg)](https://github.com/wehamed/nabd/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/wehamed/nabd?style=flat-square)](https://github.com/wehamed/nabd/releases)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-20-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Express](https://img.shields.io/badge/Express-5-000000?style=flat-square&logo=express&logoColor=white)](https://expressjs.com/)
